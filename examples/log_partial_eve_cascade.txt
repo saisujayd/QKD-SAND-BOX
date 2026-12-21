@@ -1,0 +1,248 @@
+━━ Step 1: Simulation set-up  ✓
+
+  Everything below is driven by these parameters. Change any of them and rerun to see how the result responds. The 'expected' values are textbook predictions to compare against the simulated numbers.
+
+  Parameters used:
+    • random seed = 1
+    • protocol = bb84: BB84: Alice sends |0>,|1>,|+>,|-> (random basis); Bob guesses a basis; matching bases are kept.
+    • pulses sent = 100,000
+    • source = single_photon
+    • channel = ideal
+    • eavesdropper = intercept_resend
+    • reconciliation = cascade
+    • privacy amplification = on
+
+  Maths:
+    T = 10^(-(α·L + extra)/10)   (fibre);   click prob = T·η  (single photon) or 1 - exp(-μ·T·η)  (laser)
+    sifted length ≈ N · P(click) · P(same basis);   QBER ≈ channel errors + Eve + dark counts
+
+  Results:
+    channel transmittance T (expected)     : 1
+    click probability per pulse (expected) : 1
+    basis-match probability (expected)     : 0.5
+    expected sifted key length             : 50000
+    expected QBER                          : 0.05
+
+━━ Step 2: Alice draws random bits and bases  ✓
+
+  For each pulse Alice flips two coins: the secret BIT she wants to send, and the BASIS to encode it in (Z = rectilinear, X = diagonal).
+
+  Parameters used:
+    • P(basis = Z) = 0.5
+    • P(bit = 1) = 0.5
+
+  Results:
+    fraction of bits equal to 1 : 0.50197
+    fraction in Z basis         : 0.50096
+
+  Data preview:
+    Alice bits    : 010110101111011100010101001001010000000100110000… (+99952 more)
+    Alice setting : XXXZZZXZZXXZXXXZXXZXXXXXZXXXXXZZZZXXZZZZZZXZZXZX…
+
+━━ Step 3: State preparation (photon source)  ✓
+
+  Each (bit, basis) pair becomes a polarisation qubit: bit 0→|0⟩ or |+⟩, bit 1→|1⟩ or |−⟩. The state is stored as a real 2-component amplitude vector, so rotations and measurements later are genuine linear algebra.
+
+  Parameters used:
+    • source type = single_photon
+
+  ▸ Ideal source: exactly one photon in every pulse.
+
+  Data preview:
+    first states : |+⟩ |−⟩ |+⟩ |1⟩ |1⟩ |0⟩ |−⟩ |0⟩ |1⟩ |−⟩ |−⟩ |1⟩ …
+
+━━ Step 4: Eavesdropper (Eve)  ✓
+
+  Eve sits on the line. If she intercepts, she must measure in a guessed basis and send a new photon on. Wrong guess (50%) → she disturbs the state → Bob later sees an error in 50% of those cases: 25% QBER per fully attacked pulse. This disturbance is how BB84 detects eavesdropping.
+
+  Parameters used:
+    • attack = intercept_resend
+    • interception probability = 0.2
+    • P(Eve uses Z) = 0.5
+
+  Maths:
+    expected QBER caused by Eve = P(intercept) · ½ · ½ = P(intercept)/4
+
+  Results:
+    pulses intercepted                : 20,064
+    Eve basis correct (matches Alice) : 9,981
+    Eve basis wrong → state disturbed : 10,083
+    expected QBER from Eve alone      : 0.05
+
+━━ Step 5: Quantum channel: loss and noise  ✓
+
+  Each photon survives with probability T. Surviving photons can be rotated (misalignment/drift) or hit by Pauli errors, changing the polarisation Bob will see.
+
+  Parameters used:
+    • channel type = ideal
+
+  Results:
+    transmittance T                 : 1
+    photons entering                : 100,000
+    photons surviving               : 100,000
+    pulses with ≥1 surviving photon : 100,000
+
+━━ Step 6: Bob chooses bases and measures  ✓
+
+  Bob guesses a basis for each pulse and measures. Same basis as Alice → he reads her bit with certainty (if undisturbed). Different basis → the Born rule gives a 50/50 random outcome. Pulses with no click carry no information.
+
+  Parameters used:
+    • P(Bob uses Z) = 0.5
+    • detector efficiency η = 1
+    • dark count probability = 0
+
+  Maths:
+    P(outcome 1) = |⟨1|ψ⟩|² in Z basis;   |⟨−|ψ⟩|² = |a−b|²/2 in X basis
+
+  Results:
+    clicks (detections)      : 100,000
+    pulses lost / undetected : 0
+    detection rate           : 1
+    expected detection rate  : 1
+
+  Data preview:
+    Bob basis : XZXXZZZZZXZZZXZXZZXXZZZXXZXXXXZZXXXXXXXXXZXXZZXZ
+
+━━ Step 7: Sifting (basis reconciliation)  ✓
+
+  Over the public (authenticated) channel Bob announces WHICH pulses he detected and the BASIS he used (never the bit). Alice says 'match' or 'no match'. Only pulses with a click and equal bases are kept; the rest is thrown away.
+
+  Results:
+    pulses detected                          : 100,000
+    of those, kept (basis-match probability) : 49,673
+    sifted key length                        : 49,673
+    sifting efficiency (sifted / sent)       : 0.49673
+    expected sifted length                   : 50000
+
+  Data preview:
+    Alice sifted      : 001001111111001010001000000101110100110011110001… (+49625 more)
+    Bob sifted        : 001001111011001010001000000101110101110011110001… (+49625 more)
+    errors marked (^) : .........^.........................^............
+
+━━ Step 8: Parameter estimation: measuring the QBER  ✓
+
+  Alice and Bob publicly compare a random subset of the sifted key. The fraction of mismatches is the Quantum Bit Error Rate (QBER). Those bits are now public, so they are discarded. A high QBER means noise or an eavesdropper.
+
+  Parameters used:
+    • sample mode = fraction
+    • abort threshold = 0.11
+
+  Maths:
+    Serfling-type bound: QBER_upper = QBER + sqrt((n+k)·ln(1/ε) / (2·k·n)) = 0.0534 + 0.0393 = 0.0927   (ε=1e-06, n=44706, k=4967)
+
+  ▸ The remaining key's true error rate is only statistically bounded by the sample. Small samples → wide margin → shorter secret key.
+
+  ▸ QBER 5.34% is below the abort threshold (11.00%): continue.
+
+  Results:
+    bits revealed                                                 : 4,967
+    errors found                                                  : 265
+    measured QBER                                                 : 0.053352
+    expected QBER (theory)                                        : 0.05
+    QBER upper bound used for security                            : 0.092662
+    remaining key length                                          : 44,706
+    [sim only] true error rate of remaining key                   : 0.050172
+    [sim only] Eve knows this fraction of sifted bits for certain : 0.09941
+
+  Data preview:
+    sampled positions : 39, 40, 45, 56, 58, 67, 86, 96, 119, 140, 144, 177 …
+
+━━ Step 9: Information reconciliation (error correction)  ✓
+
+  Bob's key still differs from Alice's in a few positions. They fix this over the public channel while leaking as little as possible. Everything published counts as information Eve may hold and must be removed in the next step.
+
+  Parameters used:
+    • method = cascade: Cascade: shuffle, compare block parities, binary-search errors, back-track through earlier passes.
+    • block size = 4,000
+    • verification tag bits = 64
+    • max retries = 3
+    • cascade.passes = 4
+    • cascade.k1_factor = 0.73
+
+  Maths:
+    Shannon limit: at least n·h(QBER) bits must be revealed, h(p) = -p·log2 p - (1-p)·log2(1-p)
+
+  ▸ Cascade: shuffle, split into blocks, compare parities, binary-search each odd block, and back-track through earlier passes. Each announced parity is one leaked bit.
+
+  Results:
+    blocks                                                : 12
+    blocks verified                                       : 12
+    errors corrected (true)                               : 2,243
+    syndrome / parity bits leaked                         : 15,160
+    verification tag bits leaked                          : 768
+    TOTAL leaked                                          : 15,928
+    Shannon minimum n·h(QBER)                             : 13433
+    efficiency f = syndrome bits / (n·h(true error rate)) : 1.181
+    corrected key length                                  : 44,706
+
+  Data preview:
+    Alice key     : 001001111111001010001000000101110100110111001101… (+44658 more)
+    Bob corrected : 001001111111001010001000000101110100110111001101… (+44658 more)
+
+  Per-block record
+    block  try  config           parities leaked  corrections  -  hash check  true errors
+    ─────  ───  ───────────────  ───────────────  ───────────  ─  ──────────  ───────────
+    0      1    4 passes, k1=14  1356             208          -  PASS        208        
+    1      1    4 passes, k1=14  1256             185          -  PASS        185        
+    2      1    4 passes, k1=14  1291             194          -  PASS        194        
+    3      1    4 passes, k1=14  1212             176          -  PASS        176        
+    4      1    4 passes, k1=14  1206             177          -  PASS        177        
+    5      1    4 passes, k1=14  1260             186          -  PASS        186        
+    6      1    4 passes, k1=14  1394             217          -  PASS        217        
+    7      1    4 passes, k1=14  1173             164          -  PASS        164        
+    8      1    4 passes, k1=14  1263             185          -  PASS        185        
+    9      1    4 passes, k1=14  1242             182          -  PASS        182        
+    10     1    4 passes, k1=14  1254             185          -  PASS        185        
+    11     1    4 passes, k1=14  1253             184          -  PASS        184        
+
+━━ Step 10: Privacy amplification  ✓
+
+  Eve may know part of the key: bits leaked while correcting errors, bits she learned by eavesdropping, and (with a laser) bits from multi-photon pulses. Hashing the key with a random Toeplitz matrix squeezes that knowledge out and leaves a shorter, uniformly random secret key.
+
+  Parameters used:
+    • ε secrecy = 1.0000e-09
+    • ε correctness = 1.0000e-12
+    • extra margin (bits) = 0
+
+  Maths:
+    ℓ = n(1-Δ)[1 - h(e/(1-Δ))] + nΔ·0 - leak_EC - log2(2/ε_cor) - 2·log2(1/ε_sec) - margin
+
+  Results:
+    phase-error bound used e         : 0.092662
+    secret key length ℓ              : 8,770
+    Toeplitz seed (public) length    : 53,475
+    compression  ℓ / n               : 0.19617
+    Alice's and Bob's keys identical : yes
+
+  Data preview:
+    Alice secret key : 010101101100000111100011110101010111101011111010… (+8722 more)
+    Bob secret key   : 010101101100000111100011110101010111101011111010… (+8722 more)
+
+  Where the bits go
+    term                              bits   
+    ────────────────────────────────  ───────
+    reconciled key n                  44706  
+    − Eve's possible info  n·h(e)     19907.2
+    − leaked in error correction      15928  
+    − secrecy term 2·log2(1/ε_sec)    59.8   
+    − correctness term log2(2/ε_cor)  40.9   
+    − extra margin                    0      
+    = secret length ℓ (floored at 0)  8770   
+
+━━ Step 11: Result  ✓
+
+  Bottom line of the session.
+
+  ▸ Secret key of 8770 bits generated (identical on both sides).
+
+  Results:
+    pulses sent                              : 100,000
+    detected                                 : 100,000
+    sifted                                   : 49,673
+    QBER measured / expected                 : 0.0534 / 0.0500
+    reconciled                               : 44,706
+    bits leaked in reconciliation            : 15,928
+    final secret key bits                    : 8,770
+    secret bits per pulse sent               : 0.0877
+    [sim only] Eve certain about sifted bits : 0.09941
+    run time (s)                             : 0.075137
